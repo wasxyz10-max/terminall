@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Терминал</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12151b">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Терминал"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css"></head><body>
+<header>
+ <button id="symbolBtn" class="strong" aria-haspopup="true">–</button>
+ <div class="now"><span id="price">–</span><span id="change"></span></div>
+ <button id="moreBtn" aria-label="Настройки графика"></button>
+</header>
+<div id="intervals" role="group" aria-label="Таймфрейм"></div>
+<div id="error" role="alert"></div>
+<main id="wrap"><div id="legend"></div><div id="palette" hidden></div><div id="chart"></div>
+ <div id="hint" role="status" hidden></div><input id="text" hidden maxlength="80" placeholder="Текст, затем Готово" enterkeyhint="done"><button id="latest" hidden aria-label="К последней свече">»</button></main>
+<footer>
+ <button id="drawBtn"></button><button id="magnetBtn"></button><button id="undoBtn"></button><button id="clearBtn"></button>
+</footer>
+<div id="shade" hidden></div>
+<section class="sheet" id="symbolSheet" hidden aria-label="Инструменты"><i></i><div id="symbols"></div><h2 id="sideName"></h2>
+ <dl><dt>До закрытия свечи</dt><dd id="timer"></dd><dt>Максимум 24 ч</dt><dd id="high">–</dd><dt>Минимум 24 ч</dt><dd id="low">–</dd><dt>Объём 24 ч</dt><dd id="vol">–</dd></dl></section>
+<section class="sheet" id="toolSheet" hidden aria-label="Рисование"><i></i><div id="tools"></div></section>
+<section class="sheet" id="moreSheet" hidden aria-label="Настройки"><i></i><h2>Вид графика</h2><div class="chips" id="kinds"></div><h2>Показывать</h2><div class="chips" id="inds"></div><h2>Экран</h2><div class="chips" id="opts"></div><p><span id="status">Подключение…</span> · <span id="ver">телефон v1</span></p></section>
+<script src="lightweight-charts.standalone.production.js"></script>
+<script src="api.js"></script><script src="chart.js"></script><script src="drawings.js"></script><script src="ui.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js')</script>
+</body></html>
