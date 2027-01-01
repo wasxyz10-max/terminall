@@ -19,8 +19,18 @@ const ui = (() => {
   icon('magnetBtn', 'Магнит: прилипать к ценам свечи', 'M7 4v8a5 5 0 0010 0V4h-4v8a1 1 0 01-2 0V4zM7 8h4M13 8h4');
   window.onTool = t => { const busy = t !== 'cursor'; icon('drawBtn', busy ? 'Выключить инструмент' : 'Рисовать', busy ? STOP : PEN, busy ? 'Выключить' : 'Рисовать'); $('drawBtn').classList.toggle('on', busy) };
   window.onTool('cursor');
-  $('drawBtn').onclick = () => drawings.tool === 'cursor' ? open('toolSheet') : drawings.pick('cursor');
-  $('tools').addEventListener('click', e => { if (e.target.closest('[data-tool]')) close() });
+  const dock = show => { store.set('dock', show); $('dock').hidden = !show; if (show) spot() };
+  $('drawBtn').onclick = () => drawings.tool === 'cursor' ? dock($('dock').hidden) : drawings.pick('cursor');
+  // Боковая панель: таскать за точки сверху. Место хранится долями экрана, чтобы пережить поворот
+  let at = store.get('dockAt', {x:0, y:.3});
+  function spot(){ const d = $('dock'), w = $('wrap'); w.classList.toggle('right', at.x > .5); d.style.left = 6 + at.x * Math.max(0, w.clientWidth - d.offsetWidth - 12) + 'px'; d.style.top = 6 + at.y * Math.max(0, w.clientHeight - d.offsetHeight - 12) + 'px' }
+  const handle = $('dock').querySelector('.grip');
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); const d = $('dock'), w = $('wrap').getBoundingClientRect(), b = d.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, part = (v, max) => max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
+    handle.onpointermove = v => { at = {x: part(v.clientX - w.left - x - 6, w.width - b.width - 12), y: part(v.clientY - w.top - y - 6, w.height - b.height - 12)}; spot() };
+    handle.onpointerup = handle.onpointercancel = () => { handle.onpointermove = null; store.set('dockAt', at) };
+  });
+  new ResizeObserver(() => { spot(); const p = $('palette').style; p.left = p.top = p.right = '' }).observe($('wrap'));
   const magnet = () => { $('magnetBtn').classList.toggle('on', drawings.magnet); $('magnetBtn').setAttribute('aria-pressed', drawings.magnet) };
   $('magnetBtn').onclick = () => { drawings.flip(); magnet() }; magnet();
   $('undoBtn').onclick = () => drawings.undo(); $('clearBtn').onclick = () => drawings.clear();
@@ -57,7 +67,7 @@ const ui = (() => {
     symbol = v.symbol in conf.symbols ? v.symbol : 'XAUUSDT'; interval = conf.intervals.includes(v.interval) ? v.interval : '15m';
     $('symbols').append(...Object.entries(conf.symbols).map(([k, t]) => { const b = make('<span></span><span>–</span><span></span>', () => { close(); symbol = k; connect() }); b.children[0].textContent = t; b.dataset.v = k; return b }));
     $('intervals').append(...conf.intervals.map(i => { const b = make(name(i), () => { interval = i; connect() }); b.dataset.v = i; return b }));
-    theme(store.get('light', false)); setKind(store.get('kind', 'candles')); showVolume(); connect(); poll();
+    dock(store.get('dock', true)); theme(store.get('light', false)); setKind(store.get('kind', 'candles')); showVolume(); connect(); poll();
     document.querySelector(`#intervals [data-v="${interval}"]`).scrollIntoView({inline:'center', block:'nearest'});
   }
   return {start, names(n){ list = n }, title(){ const d = document.createElement('div'); d.className = 't'; return d },

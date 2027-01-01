@@ -29,6 +29,7 @@ const drawings = (() => {
   const wrap = $('wrap'), ts = chart.timeScale();
   let list = [], tool = 'cursor', draft = null, sel = null, drag = null, busy = false, redraw = () => {};
   let magnet = store.get('magnet', false), color = store.get('color', COLORS[0]), undo = [], audio, downAt = null, pin = null, over = null, hoverPos = null, popup = '', spot = 'tc';
+  let angle = TOUCH && store.get('angle', false);        // телефон: кнопка «°», начало линии закреплено, углы кратны 15
 
   // ---- координаты: фигуры хранятся по времени и цене, поэтому видны на всех таймфреймах ----
   function toLogical(t){
@@ -139,6 +140,10 @@ const drawings = (() => {
     }
     c.setLineDash([]);
     if (pin && d === sel) { const z = xy(pin); c.beginPath(); c.arc(z.x, z.y, 9, 0, 7); c.fillStyle = d.color + '66'; c.fill() }
+    if (angle && (d === sel || d === draft) && (d.type === 'trend' || d.type === 'ray')) {
+      const g = Math.round(Math.atan2(a.y - b.y, b.x - a.x) * 180 / Math.PI); tag(c, [g + '°'], Math.max(24, Math.min(W - 24, b.x)), b.y - 42 < 4 ? b.y + 18 : b.y - 42, '#2a313e');
+      c.beginPath(); c.arc(a.x, a.y, 13, 0, 7); c.fillStyle = d.color + '55'; c.fill();
+    }
     if (d === sel && d.type !== 'brush') handles(d, q, W, H).forEach(z => { c.beginPath(); c.arc(z.x, z.y, TOUCH ? 7 : 5, 0, 7); c.fillStyle = '#12151b'; c.fill(); c.lineWidth = 2; c.strokeStyle = d.color; c.stroke() });
   }
   // Позиция: pts[0] - вход (слева), pts[1] - цель, pts[2] - стоп (оба справа)
@@ -253,19 +258,20 @@ const drawings = (() => {
 
   // Ctrl: горизонтально, вертикально или под 45° от закреплённой точки anchor
   function place(m, anchor, ctrl, type){
-    if (!ctrl || !anchor || !['trend', 'ray', 'ruler', 'path'].includes(type)) return at(m.x, m.y);
-    const a = xy(anchor), dx = m.x - a.x, dy = m.y - a.y, n = Math.abs(Math.round(Math.atan2(dy, dx) / (Math.PI / 4))) % 4;
+    if (!(ctrl || angle) || !anchor || !['trend', 'ray', 'ruler', 'path'].includes(type)) return at(m.x, m.y);
+    const a = xy(anchor), dx = m.x - a.x, dy = m.y - a.y, s = ctrl ? 45 : 15, n = ((Math.round(Math.atan2(dy, dx) * 180 / Math.PI / s) * s) % 180 + 180) % 180;      // угол в градусах, 0..165
     if (n === 0) return {t: at(m.x, m.y).t, p: anchor.p};
-    if (n === 2) return {t: anchor.t, p: at(m.x, m.y).p};
+    if (n === 90) return {t: anchor.t, p: at(m.x, m.y).p};
     const t = toTime(Math.round(toLogical(at(m.x, m.y).t))), x = xy({t, p:anchor.p}).x;
-    return {t, p: at(x, a.y + Math.sign(dy) * Math.abs(x - a.x), true).p};
+    return {t, p: at(x, a.y + Math.tan(n * Math.PI / 180) * (x - a.x), true).p};
   }
 
   // ---- действия ----
   const key = () => 'draw:' + symbol;
   const save = () => { store.set(key(), list.map(({w, ...d}) => d)); redraw() };
   const remember = () => { undo.push(JSON.stringify(list)); undo = undo.slice(-50) };
-  const hint = t => { $('hint').textContent = t; $('hint').hidden = !t };
+  const hint = t => { if (TOUCH && t && tool !== 'cursor' && !t.includes('акреплен') && !t.startsWith('Свобод')) { const n = TOOLS.find(x => x[0] === tool)[1].split(/[:(]/)[0].trim(); if (!t.startsWith('Кисть')) t = n + ': ' + t[0].toLowerCase() + t.slice(1) }
+    $('hint').textContent = t; $('hint').hidden = !t };
   function select(d){ if (d !== sel) { pin = null; popup = ''; spot = 'tc' } sel = d; palette(); redraw() }
   function pick(t){ if (draft?.type === 'path') keepPath(); tool = t; draft = null; if (t !== 'cursor') sel = null; $('text').hidden = true;
     pin = over = hoverPos = null; hint(t === 'level' ? list.length ? 'Кликни по точке на линии' : 'Сначала нарисуй линию' : t === 'trend' || t === 'ray' ? (TOUCH ? 'Проведи пальцем по графику' : 'Зажми Ctrl, чтобы линия была ровной') : t === 'path' ? (TOUCH ? 'Нажимай по точкам. Ещё раз на последнюю - закончить' : 'Кликай по точкам. Двойной клик - закончить') : t === 'long' || t === 'short' ? 'Кликни по цене входа, потом подвинь цель и стоп' : t === 'brush' ? (TOUCH ? 'Кисть включена. Выключить: кнопка внизу' : 'Кисть включена. Выключить: курсор слева или Esc') : TOUCH && t !== 'cursor' ? need[t] === 2 ? 'Проведи пальцем по графику' : 'Нажми на график' : ''); wrap.classList.toggle('draw', t !== 'cursor' && t !== 'level'); bar(); palette(); redraw();
@@ -345,6 +351,10 @@ const drawings = (() => {
     if (drag) {
       if (!drag.moved && Math.hypot(m.x - drag.m.x, m.y - drag.m.y) < 3) return;
       drag.moved = true; pin = null; const {d, i, from} = drag, dx = m.x - drag.m.x, dy = m.y - drag.m.y;
+      if (angle && ['trend', 'ray', 'path'].includes(d.type)) {
+        if (i === 0) { hint('Начало закреплено. Выключи «°», чтобы двигать'); drag.moved = false; return }
+        if (d.type !== 'path') { d.pts[1] = place({x: from[1].x + dx, y: from[1].y + dy}, d.pts[0], false, d.type); return redraw() }
+      }
       if (i >= 0) { if (isPos(d)) pull(d, i, at(m.x, m.y)); else if (d.type === 'rect') stretch(d, i, at(m.x, m.y)); else d.pts[i] = place(m, d.pts[i - 1] ?? d.pts[i + 1], ctrl, d.type) } else d.pts = from.map(z => at(z.x + dx, z.y + dy, true));
       if (i < 0 && d.type !== 'brush') d.pts = d.pts.map(z => ({...z, t: toTime(Math.round(toLogical(z.t)))}));
       return redraw();
@@ -408,7 +418,7 @@ const drawings = (() => {
     if (popup === id) { const m = el('div', 'ppm'); fill(m); box.append(m) }
     p.append(box);
   }
-  const target = () => sel || (tool === 'brush' ? {type:'brush', color, ...look} : null);   // выбранная фигура или включённая кисть
+  const target = () => sel || (tool === 'brush' || (TOUCH && ['trend', 'ray', 'path'].includes(tool)) ? {type:tool, color, ...look} : null);   // выбранная фигура или включённая кисть
   function restyle(k, v){ if (sel) { remember(); sel[k] = v } if (k === 'color') store.set('color', color = v); else { look[k] = v; store.set('look', look) } if (sel) save(); palette() }
   function colors(m){
     m.classList.add('row');
@@ -443,7 +453,11 @@ const drawings = (() => {
         drop(p, 'width', 'Толщина', stroke(d.width || 2), m => choices(m, 'width', [1, 2, 3, 4, 6].map(w => [w, w + ' px', stroke(w)])));
         drop(p, 'dash', 'Вид линии', stroke(2, d.dash), m => choices(m, 'dash', [['solid', 'Сплошная', stroke(2)], ['dashed', 'Штрихи', stroke(2, 'dashed')], ['dotted', 'Точки', stroke(2, 'dotted')]]));
       }
-      if (d.type === 'text' || NOTED.includes(d.type)) drop(p, 'note', 'Текст', svg('M6 6h12M12 6v13'), texts);
+      if (TOUCH && ['trend', 'ray', 'path'].includes(d.type)) {
+        const b = el('button', angle ? 'on' : ''); b.innerHTML = svg('M4 19h16M4 19L15 5M12 19a8 8 0 00-3-6.300M20 5.500a1.700 1.700 0 10.010 0'); b.title = 'Ровный угол, начало закреплено'; b.setAttribute('aria-label', 'Градусы'); b.setAttribute('aria-pressed', angle);
+        b.onclick = () => { angle = !angle; store.set('angle', angle); hint(angle ? 'Начало закреплено, угол кратен 15°' : 'Свободный угол'); palette(); redraw() }; p.append(b);
+      }
+      if (sel && (d.type === 'text' || NOTED.includes(d.type))) drop(p, 'note', 'Текст', svg('M6 6h12M12 6v13'), texts);
     }
     if (!sel) return;
     if (isPos(sel)) {
@@ -456,7 +470,7 @@ const drawings = (() => {
       f.onclick = () => { remember(); const [e, t, l] = sel.pts; sel.type = sel.type === 'long' ? 'short' : 'long';
         t.p = Math.round((2 * e.p - t.p) * 1000) / 1000; l.p = Math.round((2 * e.p - l.p) * 1000) / 1000; save() }; p.append(f);
     }
-    const x = document.createElement('button'); x.textContent = 'Удалить'; x.onclick = remove; p.append(x) }
+    const x = document.createElement('button'); if (TOUCH) x.innerHTML = svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'); else x.textContent = 'Удалить'; x.setAttribute('aria-label', 'Удалить'); x.onclick = remove; p.append(x) }
 
   function check(was, now){
     list.filter(d => d.type === 'h').forEach(d => { const p = d.pts[0].p;
