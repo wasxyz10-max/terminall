@@ -1,0 +1,14 @@
+#replay{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 6px;padding:6px 10px;border-top:1px solid var(--line);background:var(--bg);font-size:14px;font-variant-numeric:tabular-nums}
+#replay .g{display:flex;align-items:center;gap:2px}
+#replay .bar{width:1px;height:22px;background:var(--line);margin:0 4px}
+#replay input,#replay select{padding:5px 7px;background:var(--bg);color:var(--text);border:1px solid var(--edge);border-radius:6px;font:14px system-ui}
+#replay input[type=number]{width:72px}
+#replay .play{background:var(--accent);color:#fff}
+#replay .buy{background:#1f8f84;color:#fff}#replay .sell{background:#d6433f;color:#fff}
+#replay button:disabled{opacity:.4}
+#replay .sum{color:var(--mute)}
+#cut{position:absolute;inset:0;z-index:7;cursor:crosshair;touch-action:none;overflow:hidden}
+#cut i{position:absolute;top:0;bottom:0;right:0;left:60%;background:#4aa3ff24;border-left:2px solid #4aa3ff;pointer-events:none}
+#cut b{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:8px 13px;border-radius:8px;background:#2a313e;color:#fff;font-weight:400;font-size:14px;width:max-content;max-width:86%;text-align:center;pointer-events:none}
+@media(pointer:coarse){#replay input,#replay select{font-size:16px;padding:8px}#replay button{min-height:42px;padding:0 10px}#replay{gap:5px 4px;padding:6px}#replay .bar{display:none}#replay input[type=datetime-local]{width:172px}}
+body.sim #change{visibility:hidden}

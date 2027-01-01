@@ -11,7 +11,7 @@ const api = (() => {
     const r = await fetch(REST + '/fapi/v1/' + path, {cache:'no-store'});
     if (!r.ok) throw Object.assign(new Error(r.status), {code:r.status}); return r.json();
   }
-  const load = async (s, i, n) => (await get(`klines?symbol=${s}&interval=${i}&limit=${n}`)).map(k => [k[0] / 1000, +k[1], +k[2], +k[3], +k[4], +k[5]]);
+  const load = async (s, i, n, from) => (await get(`klines?symbol=${s}&interval=${i}&limit=${n}` + (from === undefined ? '' : `&startTime=${from * 1000}`))).map(k => [k[0] / 1000, +k[1], +k[2], +k[3], +k[4], +k[5]]);
   function signals(rows){
     const out = []; let sum = 0;
     rows.forEach((r, i) => { const size = r[2] - r[3];
@@ -51,6 +51,7 @@ const api = (() => {
     return {close(){ alive = false; clearTimeout(later); clearInterval(watch); document.removeEventListener('visibilitychange', wake); removeEventListener('online', open); if (ws) { ws.onmessage = ws.onclose = null; ws.close() } }};
   }
   return {feed,
+    async history(symbol, interval, start){ const rows = await load(symbol, interval, 1500, start); return {rows, lines:[], signals:signals(rows), names:['Большая вверх', 'Большая вниз']} },
     config: async () => ({symbols:SYMBOLS, intervals:INTERVALS}),
     async quotes(){
       if (document.hidden) return {};

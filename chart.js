@@ -84,13 +84,15 @@ function connect(){
   ui.changed(); alt?.s.setData([]);
   candles.setData([]); volume.setData([]); markers.setMarkers([]); lines.forEach(l => l.s.setData([]));
   drawings.load();
+  if (replay.on) replay.reload();
   feed = api.feed(symbol, interval, onData, () => { $('status').textContent = 'Программа остановлена, жду запуска…'; retry = setTimeout(connect, 2000) });
 }
 
-function onData(m){
+function onData(m){ if (!replay.on) show(m) }          // в симуляторе живые цены не показываем
+function show(m){
   if (m.type === 'error') { showError(m.text); $('status').textContent = 'Нет данных'; return }
   showError(m.errors.join('\n'));
-  if (Date.now() > hold) $('status').textContent = m.status === 'live' ? '● Онлайн' : '● Обновление раз в 3 с';
+  if (Date.now() > hold) $('status').textContent = m.status === 'replay' ? '◆ Симулятор' : m.status === 'live' ? '● Онлайн' : '● Обновление раз в 3 с';
   ui.names(m.names || []);
   m.lines = m.lines.filter(l => !hidden.includes(l.name)); m.signals = m.signals.filter(s => !hidden.includes(s.name));
   const r = m.rows.at(-1); if (!r) return;
@@ -118,7 +120,7 @@ function onData(m){
     goal = next; cur = next.slice(); cur[2] = cur[3] = cur[4] = r[1]; paint();
   }
   markers.setMarkers(m.signals.map(s => ({time:s.time, color:s.color, position: s.side === 'up' ? 'belowBar' : 'aboveBar', shape: s.side === 'up' ? 'arrowUp' : 'arrowDown'})));
-  if (last !== null) drawings.check(last, r[4]);
+  if (last !== null && !replay.on) drawings.check(last, r[4]);
   last = r[4];
   document.title = fmt(last) + ' ' + symbol;
   if (!frame) { prev = performance.now(); frame = requestAnimationFrame(animate) }
@@ -156,7 +158,7 @@ chart.subscribeCrosshairMove(e => {
 chart.timeScale().subscribeVisibleLogicalRangeChange(r => { $('latest').hidden = !r || r.to > rows.length - 2 });
 $('latest').onclick = () => chart.timeScale().scrollToRealTime();
 setInterval(() => {
-  if (!rows.length) return $('timer').textContent = '';
+  if (!rows.length || replay.on) return $('timer').textContent = replay.on ? '–' : '';
   const s = Math.max(0, Math.round(closes(rows.at(-1)[0]) - Date.now() / 1000)), p = x => String(x).padStart(2, '0');
   $('timer').textContent = (s >= 86400 ? Math.floor(s / 86400) + ' д ' : '') + (s >= 3600 ? Math.floor(s / 3600) % 24 + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
 }, 500);

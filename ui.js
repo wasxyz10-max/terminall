@@ -43,6 +43,7 @@ const ui = (() => {
     const light = store.get('light', false);
     $('opts').replaceChildren(make('Светлая тема', () => { theme(!light); more() }, light), make('Логарифм', () => { log = !log; chart.priceScale('right').applyOptions({mode: log ? 1 : 0}); more() }, log),
       make('Автомасштаб', () => { chart.priceScale('right').applyOptions({autoScale:true}); close() }), make('Поделиться картинкой', share));
+    $('sim').replaceChildren(make(replay.on ? 'Выйти из симулятора' : 'Запустить симулятор', () => { close(); replay.on ? replay.exit() : replay.open() }, replay.on));
   }
   async function share(){
     close(); const blob = await new Promise(ok => chart.takeScreenshot(true).toBlob(ok)), file = new File([blob], `${symbol}_${interval}.png`, {type:'image/png'});
@@ -71,7 +72,7 @@ const ui = (() => {
     document.querySelector(`#intervals [data-v="${interval}"]`).scrollIntoView({inline:'center', block:'nearest'});
   }
   return {start, names(n){ list = n }, title(){ const d = document.createElement('div'); d.className = 't'; return d },
-    price(p){ const q = quotes[symbol]; if (q) { q.last = p; q.pct = (p / q.open - 1) * 100; row(symbol) } },
+    price(p){ const q = quotes[symbol]; if (q && !replay.on) { q.last = p; q.pct = (p / q.open - 1) * 100; row(symbol) } },
     changed(){ $('symbolBtn').textContent = conf.symbols[symbol] + ' ▾'; $('sideName').textContent = `${conf.symbols[symbol]} · фьючерс Binance`; for (const i of ['change', 'high', 'low', 'vol']) $(i).textContent = ''; row(symbol) }};
 })();
 ui.start();
