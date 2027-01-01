@@ -23,8 +23,6 @@ const drawings = (() => {
   const DASH = {solid:[], dashed:[9, 6], dotted:[1.5, 5]};
   const NOTED = ['trend', 'ray', 'h', 'v', 'rect'];                 // у этих фигур бывают подписи
   const look = {width:2, dash:'solid', size:14, ...store.get('look', {})};   // последний выбранный стиль
-  const UNIT = {XAUUSDT:'унц.', XAGUSDT:'унц.', BTCUSDT:'BTC'};
-  const risk = {balance:1000, percent:1, ...store.get('risk', {})};   // депозит в $ и риск на сделку в %
   const GREEN = '#26a69a', RED = '#ef5350';
   const wrap = $('wrap'), ts = chart.timeScale();
   let list = [], tool = 'cursor', draft = null, sel = null, drag = null, busy = false, redraw = () => {};
@@ -147,8 +145,6 @@ const drawings = (() => {
     if (d === sel && d.type !== 'brush') handles(d, q, W, H).forEach(z => { c.beginPath(); c.arc(z.x, z.y, TOUCH ? 7 : 5, 0, 7); c.fillStyle = '#12151b'; c.fill(); c.lineWidth = 2; c.strokeStyle = d.color; c.stroke() });
   }
   // Позиция: pts[0] - вход (слева), pts[1] - цель, pts[2] - стоп (оба справа)
-  function span(sec){ const m = Math.round(sec / 60), D = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
-    return [D && D + ' д', h && h + ' ч', !D && m % 60 && m % 60 + ' мин'].filter(Boolean).join(' ') || '0 мин' }
   // Что было с позицией: цена коснулась входа, потом цели или стопа. Если в одной свече оба - считаем стоп
   function outcome(d){
     const [e, t, l] = d.pts, k = d.type === 'long' ? 1 : -1, n = rows.length, end = Math.min(n - 1, Math.floor(toLogical(t.t)));
@@ -162,8 +158,6 @@ const drawings = (() => {
     }
     return {state: toLogical(t.t) < n - 1 ? 'Закрыта по времени' : 'Открыта', i, j:end, p: end === n - 1 && cur ? cur[4] : rows[end][4], k};
   }
-  const size$ = d => risk.balance * risk.percent / 100 / Math.abs(d.pts[0].p - d.pts[2].p);
-  const money = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v)) + ' $';
   function tag(c, text, x, y, bg){            // подпись по центру, y - верхний край
     c.font = '12px system-ui'; const w = Math.max(...text.map(z => c.measureText(z).width)) + 16, h = text.length * 17 + 6;
     c.fillStyle = bg; c.beginPath(); c.roundRect(x - w / 2, y, w, h, 4); c.fill();
@@ -180,12 +174,10 @@ const drawings = (() => {
     }
     c.lineWidth = 1; c.strokeStyle = '#98a1b0'; line(c, a, {x:g.x, y:a.y});
     if (!show) return;
-    const q = size$(d), up = Math.abs(t.p - e.p), down = Math.abs(e.p - l.p), pct = v => (v / e.p * 100).toFixed(2) + '%';
-    const bars = Math.round(toLogical(t.t) - toLogical(e.t)), count = q.toLocaleString('ru-RU', {maximumFractionDigits: q < 1 ? 4 : 2});
-    tag(c, [`Цель: ${fmt(up)} (${pct(up)})  ${money(up * q)}`], mid, long ? g.y - 27 : g.y + 4, GREEN);
-    tag(c, [`Стоп: ${fmt(down)} (${pct(down)})  ${money(-down * q)}`], mid, long ? x.y + 4 : x.y - 27, RED);
-    tag(c, [`${o.state}${o.k ? `, П/У: ${money(pl * q)}` : ''}  ·  Кол-во: ${count} ${UNIT[symbol] || ''}`, `Риск/прибыль: 1 : ${(up / down).toFixed(2)}  ·  ${bars} св., ${span(t.t - e.t)}`],
-      mid, a.y + 4, !o.k ? '#4b5566' : pl >= 0 ? GREEN : RED);
+    const up = Math.abs(t.p - e.p), down = Math.abs(e.p - l.p), part = v => `${fmt(v)} (${(v / e.p * 100).toFixed(2)}%)`;
+    tag(c, [`Цель: ${part(up)}`], mid, long ? g.y - 27 : g.y + 4, GREEN);
+    tag(c, [`Стоп: ${part(down)}`], mid, long ? x.y + 4 : x.y - 27, RED);
+    tag(c, [`Риск/прибыль: ${(up / down).toFixed(2)}`], mid, a.y + 4, '#4b5566');
   }
   // Цель и стоп всегда по разные стороны от входа, правый край общий
   function pull(d, i, z){
@@ -445,8 +437,8 @@ const drawings = (() => {
       g.onpointermove = v => { p.style.right = 'auto'; p.style.left = Math.max(0, Math.min(w.width - b.width, v.clientX - w.left - x)) + 'px'; p.style.top = Math.max(0, Math.min(w.height - b.height, v.clientY - w.top - y)) + 'px' };
       g.onpointerup = () => { g.onpointermove = null } };
   }
-  function palette(){ const p = $('palette'); const d = target(); p.hidden = !d; if (!d) return;
-    p.replaceChildren(); grip(p);
+  function palette(){ const p = $('palette'); const d = target(); p.hidden = !d || (isPos(d) && !TOUCH); if (p.hidden) return;      // у позиции панели нет: на ноутбуке удаляет Delete, на телефоне остаётся корзина
+    p.replaceChildren(); if (!isPos(d)) grip(p);
     if (!isPos(d)) {
       drop(p, 'color', 'Цвет', `<span class="ink" style="background:${d.color}"></span>`, colors);
       if (d.type !== 'text') {
@@ -460,16 +452,6 @@ const drawings = (() => {
       if (sel && (d.type === 'text' || NOTED.includes(d.type))) drop(p, 'note', 'Текст', svg('M6 6h12M12 6v13'), texts);
     }
     if (!sel) return;
-    if (isPos(sel)) {
-      for (const [k, t] of [['balance', 'Депозит, $'], ['percent', 'Риск, %']]) {
-        const l = document.createElement('label'), i = document.createElement('input'); l.textContent = t; i.type = 'number'; i.min = 0; i.step = 'any'; i.value = risk[k]; i.name = k;
-        i.oninput = () => { const v = parseFloat(i.value); if (v > 0) { risk[k] = v; store.set('risk', risk); redraw() } };
-        i.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') i.blur() }; l.append(i); p.append(l);
-      }
-      const f = document.createElement('button'); f.textContent = 'Развернуть'; f.title = 'Поменять лонг на шорт и обратно';
-      f.onclick = () => { remember(); const [e, t, l] = sel.pts; sel.type = sel.type === 'long' ? 'short' : 'long';
-        t.p = Math.round((2 * e.p - t.p) * 1000) / 1000; l.p = Math.round((2 * e.p - l.p) * 1000) / 1000; save() }; p.append(f);
-    }
     const x = document.createElement('button'); if (TOUCH) x.innerHTML = svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'); else x.textContent = 'Удалить'; x.setAttribute('aria-label', 'Удалить'); x.onclick = remove; p.append(x) }
 
   function check(was, now){

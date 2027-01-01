@@ -1,11 +1,10 @@
 // Симулятор рынка: прошлое проигрывается свеча за свечой, будущее скрыто
 const replay = (() => {
-  const SPEEDS = [[2000, '0,5 св/с'], [1000, '1 св/с'], [500, '2 св/с'], [200, '5 св/с'], [100, '10 св/с']];
+  const SPEEDS = [[2000, '0,5×'], [1000, '1×'], [500, '2×'], [200, '5×'], [100, '10×']];     // свечей в секунду
   const BEFORE = 600;                         // сколько свечей истории показать до начала
   const box = $('replay'), ts = chart.timeScale();
   const S = {on:false, picking:false};
   let data = null, n = 0, now = 0, playing = false, timer = 0, speed = store.get('speed', 1000), job = 0, cut = null;
-  let pos = null, line = null, total = 0, deals = 0, wins = 0, qty = store.get('simQty', 1);
 
   // ---- показ ----
   const pack = (type, from) => ({type, status:'replay', rows:data.rows.slice(from, n), lines:data.lines.map(l => ({...l, values:l.values.slice(from, n)})),
@@ -29,7 +28,7 @@ const replay = (() => {
   function note(t){ $('hint').textContent = t; $('hint').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('hint').hidden = true }, 5000) }
 
   async function begin(time){
-    unpick(); pause(); const first = !S.on; S.on = true; $('replayBtn')?.classList.add('on'); close(true); draw();
+    unpick(); pause(); const first = !S.on; S.on = true; $('replayBtn')?.classList.add('on'); draw();
     try { fitted = false; await load(time); draw() } catch (e) { fail(e); if (first) exit() }
   }
   async function forward(){
@@ -38,9 +37,9 @@ const replay = (() => {
       const was = now; try { if (!await load(now)) return false } catch (e) { fail(e); return false }
       if (n >= data.rows.length) { pause(); note('Дальше уже настоящее время'); now = was; return false }
     }
-    n++; now = closes(data.rows[n - 1][0]); show(pack('tick', Math.max(0, n - 2))); profit(); return true;
+    n++; now = closes(data.rows[n - 1][0]); show(pack('tick', Math.max(0, n - 2))); date(); return true;
   }
-  function back(){ pause(); if (!data || n <= 2) return; if (pos && pos.n >= n) return note('Сначала закрой сделку'); n--; now = closes(data.rows[n - 1][0]); full(); profit() }
+  function back(){ pause(); if (!data || n <= 2) return; n--; now = closes(data.rows[n - 1][0]); full(); date() }
   async function loop(){ if (!playing) return; const t = performance.now(), ok = await forward(); if (playing && ok) timer = setTimeout(loop, Math.max(0, speed - (performance.now() - t))) }
   function play(){ if (!data) return; playing = true; clearTimeout(timer); loop(); draw() }
   function pause(){ playing = false; clearTimeout(timer); if (S.on) draw() }
@@ -63,41 +62,26 @@ const replay = (() => {
     try { const d = await api.history(symbol, '1d', 0), a = d.rows[0][0] + 20 * 86400, b = Date.now() / 1000 - 5 * 86400; begin(a + Math.random() * Math.max(0, b - a)) } catch (e) { fail(e) }
   }
 
-  // ---- учебные сделки: по цене закрытия последней показанной свечи ----
-  const price = () => data.rows[n - 1][4], result = () => pos ? (price() - pos.price) * pos.k * pos.qty : 0;
-  function deal(k){ if (!data || pos) return; pos = {k, qty, price:price(), symbol, n};
-    line = candles.createPriceLine({price:pos.price, color: k > 0 ? '#26a69a' : '#ef5350', lineWidth:2, lineStyle:0, title:`${k > 0 ? 'Лонг' : 'Шорт'} ${qty}`}); draw() }
-  function close(silent){ if (pos) { if (!silent) { const r = result(); total += r; deals++; if (r > 0) wins++ } candles.removePriceLine(line); pos = line = null } if (!silent) draw() }
-  const sum = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v)) + ' $';
-  function profit(){ const p = box.querySelector('.pl'); if (p && pos) { p.textContent = sum(result()); p.className = 'pl ' + (result() >= 0 ? 'up' : 'down') }
-    const d = box.querySelector('[type=datetime-local]'); if (d && document.activeElement !== d) d.value = stamp(now) }
-
   // ---- панель ----
   const stamp = s => { const d = new Date(s * 1000); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) };
+  const date = () => { const i = box.querySelector('input'), t = box.querySelector('.when'); if (!i) return; if (now) t.textContent = local(now, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); if (document.activeElement !== i && now) i.value = stamp(now) };
   const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   function button(title, html, click, cls = '', off = false){ const b = document.createElement('button'); b.innerHTML = html; b.title = title; b.setAttribute('aria-label', title); b.className = cls; b.disabled = off; b.onclick = click; return b }
-  const group = (...x) => { const g = document.createElement('div'); g.className = 'g'; g.append(...x); return g };
-  const split = () => { const s = document.createElement('span'); s.className = 'bar'; return s };
   function draw(){
     document.body.classList.toggle('sim', S.on);
     box.hidden = !(S.on || S.picking); if (box.hidden) return;
-    const date = document.createElement('input'); date.type = 'datetime-local'; date.setAttribute('aria-label', 'Начать с даты'); date.max = stamp(Date.now() / 1000); if (now) date.value = stamp(now);
-    date.onchange = () => { const t = new Date(date.value).getTime() / 1000; if (t > 0) begin(t) };
-    const pace = document.createElement('select'); pace.setAttribute('aria-label', 'Скорость'); for (const [v, t] of SPEEDS) { const o = document.createElement('option'); o.value = v; o.textContent = t; o.selected = v === speed; pace.append(o) }
+    const when = document.createElement('label'), text = document.createElement('span'), day = document.createElement('input');       // дата: поле лежит невидимым поверх подписи
+    when.title = 'Начать с даты'; text.className = 'when'; text.textContent = 'Дата'; day.type = 'datetime-local'; day.setAttribute('aria-label', 'Начать с даты'); day.max = stamp(Date.now() / 1000);
+    day.onclick = () => { try { day.showPicker() } catch {} }; day.onchange = () => { const t = new Date(day.value).getTime() / 1000; if (t > 0) begin(t) }; when.append(text, day);
+    const pace = document.createElement('select'); pace.setAttribute('aria-label', 'Скорость, свечей в секунду'); pace.title = 'Свечей в секунду'; for (const [v, t] of SPEEDS) { const o = document.createElement('option'); o.value = v; o.textContent = t; o.selected = v === speed; pace.append(o) }
     pace.onchange = () => { speed = +pace.value; store.set('speed', speed); pace.blur() };
-    const ready = S.on && data, out = button('Выйти из симулятора', svg('M6 6l12 12M18 6L6 18'), exit);
-    const start = group(button('Выбрать начало на графике', svg('M6 4v16M10 12h10M16 8l4 4-4 4'), pick, S.picking ? 'on' : ''), date, button('Случайная дата', svg('M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 5l2 2-2 2M18 15l2 2-2 2'), random));
-    const run = group(button('Свеча назад', svg('M17 6l-8 6 8 6zM6 6v12'), back, '', !ready), button(playing ? 'Пауза' : 'Пуск', svg(playing ? 'M8 5v14M16 5v14' : 'M8 5l11 7-11 7z'), () => playing ? pause() : play(), 'play', !ready), button('Свеча вперёд', svg('M7 6l8 6-8 6zM18 6v12'), () => { pause(); forward() }, '', !ready), pace);
-    const trade = group();
-    if (pos) { const p = document.createElement('span'); p.className = 'pl'; trade.append(p, button('Закрыть сделку', 'Закрыть', () => close())) }
-    else { const q = document.createElement('input'); q.type = 'number'; q.min = 0; q.step = 'any'; q.value = qty; q.setAttribute('aria-label', 'Количество'); q.title = 'Количество: унции или монеты'; q.oninput = () => { const v = parseFloat(q.value); if (v > 0) { qty = v; store.set('simQty', v) } };
-      trade.append(button('Открыть шорт', 'Продать', () => deal(-1), 'sell', !ready), q, button('Открыть лонг', 'Купить', () => deal(1), 'buy', !ready)) }
-    if (TOUCH) start.append(out);
-    const res = document.createElement('span'); res.className = 'sum'; if (deals) res.textContent = `Сделок ${deals}, в плюс ${wins}, итог ${sum(total)}`;
-    box.replaceChildren(start, split(), run, split(), trade, res, ...(TOUCH ? [] : [out])); if (ready) profit();
+    const off = !(S.on && data);
+    box.replaceChildren(button('Выбрать начало на графике', svg('M6 4v16M10 12h10M16 8l4 4-4 4'), pick, S.picking ? 'on' : ''), when, button('Случайная дата', svg('M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 5l2 2-2 2M18 15l2 2-2 2'), random),
+      button('Свеча назад', svg('M17 6l-8 6 8 6zM6 6v12'), back, '', off), button(playing ? 'Пауза' : 'Пуск', svg(playing ? 'M8 5v14M16 5v14' : 'M8 5l11 7-11 7z'), () => playing ? pause() : play(), 'play', off), button('Свеча вперёд', svg('M7 6l8 6-8 6zM18 6v12'), () => { pause(); forward() }, '', off),
+      pace, button('Выйти из симулятора', svg('M6 6l12 12M18 6L6 18'), exit)); date();
   }
   function exit(){
-    unpick(); pause(); close(true); const was = S.on; S.on = false; job++; data = null; n = now = total = deals = wins = 0; box.hidden = true; document.body.classList.remove('sim'); $('replayBtn')?.classList.remove('on'); $('hint').hidden ||= was;
+    unpick(); pause(); const was = S.on; S.on = false; job++; data = null; n = now = 0; box.hidden = true; document.body.classList.remove('sim'); $('replayBtn')?.classList.remove('on'); $('hint').hidden ||= was;
     if (was) connect();
   }
   document.addEventListener('keydown', e => {
@@ -109,7 +93,7 @@ const replay = (() => {
   });
   return Object.assign(S, {open, exit,
     async reload(){                           // сменили таймфрейм или инструмент: остаться в том же моменте
-      const t = now; pause(); job++; data = null; if (pos && pos.symbol !== symbol) close(true); if (!t) return;
-      try { await load(t); if (pos) pos.n = 0; draw() } catch (e) { fail(e); draw() }
+      const t = now; pause(); job++; data = null; if (!t) return;
+      try { await load(t); draw() } catch (e) { fail(e); draw() }
     }});
 })();
