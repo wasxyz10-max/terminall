@@ -157,9 +157,26 @@ chart.subscribeCrosshairMove(e => {
   hover = i < 0 || i === rows.length - 1 ? null : i; legend() });
 chart.timeScale().subscribeVisibleLogicalRangeChange(r => { $('latest').hidden = !r || r.to > rows.length - 2 });
 $('latest').onclick = () => chart.timeScale().scrollToRealTime();
-setInterval(() => {
-  if (!rows.length || replay.on) return $('timer').textContent = replay.on ? '–' : '';
-  const s = Math.max(0, Math.round(closes(rows.at(-1)[0]) - Date.now() / 1000)), p = x => String(x).padStart(2, '0');
-  $('timer').textContent = (s >= 86400 ? Math.floor(s / 86400) + ' д ' : '') + (s >= 3600 ? Math.floor(s / 3600) % 24 + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
-}, 500);
+// ---- до закрытия свечи. Свечи Binance считаются по UTC: день с 06:00 по Бишкеку, неделя с понедельника ----
+function closeAt(tf, now){
+  if (tf === '1M') { const d = new Date(now * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1) / 1000 }
+  const s = parseInt(tf) * {m:60, h:3600, d:86400, w:604800}[tf.at(-1)], from = tf === '1w' ? 345600 : 0;      // 5 января 1970 - понедельник
+  return Math.floor((now - from) / s) * s + from + s;
+}
+function left(tf, now = Date.now() / 1000){
+  const s = Math.max(0, Math.ceil(closeAt(tf, now) - now)), p = x => String(x).padStart(2, '0'), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24;
+  return d ? `${d}д ${h}ч` : (h ? h + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
+}
+let tickAxis = () => {};
+candles.attachPrimitive({attached(p){ tickAxis = p.requestUpdate },                 // отсчёт на шкале под текущей ценой
+  priceAxisViews: () => !cur || replay.on ? [] : [{coordinate: () => (candles.priceToCoordinate(cur[4]) ?? -99) + 19, text: () => left(interval), textColor: () => '#fff', backColor: () => cur[4] >= cur[1] ? UP : DOWN}]});
+function closings(list){                                                             // таблица для всех таймфреймов
+  const box = $('closings'); if (!box || !box.offsetParent) return;
+  if (box.children.length !== list.length) box.replaceChildren(...list.map(() => { const d = document.createElement('div'); d.append(...[0, 1, 2].map(() => document.createElement('span'))); return d }));
+  const now = Date.now() / 1000;
+  list.forEach((tf, i) => { const d = box.children[i], t = closeAt(tf, now), soon = t - now < 86400;
+    d.classList.toggle('cur', tf === interval); d.children[0].textContent = name(tf);
+    d.children[1].textContent = local(t, soon ? {hour:'2-digit', minute:'2-digit'} : {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); d.children[2].textContent = left(tf, now) });
+}
+setInterval(() => { if (rows.length) tickAxis(); closings(ui.intervals) }, 500);
 

@@ -71,7 +71,7 @@ const ui = (() => {
     dock(store.get('dock', true)); theme(store.get('light', false)); setKind(store.get('kind', 'candles')); showVolume(); connect(); poll();
     document.querySelector(`#intervals [data-v="${interval}"]`).scrollIntoView({inline:'center', block:'nearest'});
   }
-  return {start, names(n){ list = n }, title(){ const d = document.createElement('div'); d.className = 't'; return d },
+  return {start, get intervals(){ return conf.intervals }, names(n){ list = n }, title(){ const d = document.createElement('div'); d.className = 't'; return d },
     price(p){ const q = quotes[symbol]; if (q && !replay.on) { q.last = p; q.pct = (p / q.open - 1) * 100; row(symbol) } },
     changed(){ $('symbolBtn').textContent = conf.symbols[symbol] + ' ▾'; $('sideName').textContent = `${conf.symbols[symbol]} · фьючерс Binance`; for (const i of ['change', 'high', 'low', 'vol']) $(i).textContent = ''; row(symbol) }};
 })();
