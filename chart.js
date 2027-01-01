@@ -149,7 +149,7 @@ function legend(){
   const row = (text, color) => { const d = document.createElement('div'); d.textContent = text; d.style.color = color; return d };
   const ch = r[4] - r[1];
   $('legend').replaceChildren(ui.title(),
-    row(`О ${fmt(r[1])}  М ${fmt(r[2])}  Н ${fmt(r[3])}  З ${fmt(r[4])}  ${ch >= 0 ? '+' : ''}${fmt(ch)} (${(ch / r[1] * 100).toFixed(2)}%)`, ch >= 0 ? UP : DOWN),
+    row(`О ${fmt(r[1])}  М ${fmt(r[2])}  Н ${fmt(r[3])}  З ${fmt(r[4])}  ${ch >= 0 ? '+' : ''}${fmt(ch)}${TOUCH ? '' : ` (${(ch / r[1] * 100).toFixed(2)}%)`}`, ch >= 0 ? UP : DOWN),
     ...lines.map(l => row(`${l.name}  ${l.values[i] == null ? '–' : fmt(l.values[i])}`, l.color)));
 }
 chart.subscribeCrosshairMove(e => {

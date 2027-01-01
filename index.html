@@ -7,6 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Терминал"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
+<script>
+// iPhone: у приложения с экрана «Домой» высота страницы меньше экрана на строку со временем. Берём высоту самого экрана
+function fit(){
+  const tall = innerHeight > innerWidth, full = tall ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const gap = full - innerHeight, app = navigator.standalone === true;
+  document.documentElement.style.setProperty('--h', (app && gap > 0 && gap < 100 ? full : innerHeight) + 'px');
+}
+fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300)); addEventListener('pageshow', fit);
+</script>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="replay.css"></head><body>
 <header>
  <button id="symbolBtn" class="strong" aria-haspopup="true">–</button>
@@ -24,7 +33,7 @@
 <div id="shade" hidden></div>
 <section class="sheet" id="symbolSheet" hidden aria-label="Инструменты"><i></i><div id="symbols"></div><h2 id="sideName"></h2>
  <dl><dt>До закрытия свечи</dt><dd id="timer"></dd><dt>Максимум 24 ч</dt><dd id="high">–</dd><dt>Минимум 24 ч</dt><dd id="low">–</dd><dt>Объём 24 ч</dt><dd id="vol">–</dd></dl></section>
-<section class="sheet" id="moreSheet" hidden aria-label="Настройки"><i></i><h2>Вид графика</h2><div class="chips" id="kinds"></div><h2>Показывать</h2><div class="chips" id="inds"></div><h2>Симулятор рынка</h2><div class="chips" id="sim"></div><h2>Экран</h2><div class="chips" id="opts"></div><p><span id="status">Подключение…</span> · <span id="ver">телефон v4</span></p></section>
+<section class="sheet" id="moreSheet" hidden aria-label="Настройки"><i></i><h2>Вид графика</h2><div class="chips" id="kinds"></div><h2>Показывать</h2><div class="chips" id="inds"></div><h2>Симулятор рынка</h2><div class="chips" id="sim"></div><h2>Экран</h2><div class="chips" id="opts"></div><p><span id="status">Подключение…</span> · <span id="ver">телефон v5</span></p></section>
 <script src="lightweight-charts.standalone.production.js"></script>
 <script src="api.js"></script><script src="chart.js"></script><script src="drawings.js"></script><script src="replay.js"></script><script src="ui.js"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js')</script>
